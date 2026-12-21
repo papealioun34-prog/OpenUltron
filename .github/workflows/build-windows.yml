@@ -1,0 +1,38 @@
+name: Build Windows executable
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: dtolnay/rust-toolchain@1.89
+
+      - name: Install dependencies
+        run: uv sync --extra dev --extra server --extra desktop --extra voice --extra browser --group desktop-native
+
+      - name: Build Rust extension
+        run: uv run maturin develop -m rust/crates/ultron-python/Cargo.toml
+
+      - name: Build executable
+        run: |
+          uv pip install pyinstaller
+          uv run pyinstaller --onefile --name ultron --collect-submodules ultron --collect-binaries openjarvis_rust --paths src ultron_launcher.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ultron-windows
+          path: dist/ultron.exe
